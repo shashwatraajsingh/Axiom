@@ -10,15 +10,25 @@ Axiom gives Codex and Claude Code a local workflow for shipping verifiable chang
 
 ## Get started
 
-Build the CLI from a checkout with Git and a Rust toolchain. The manifest declares Rust 1.89 as its minimum.
+### Install the CLI
+
+**npm** installs a prebuilt binary on macOS and glibc-based Linux (x64 or ARM64). It requires Node.js 22+ and works without Rust.
 
 ```sh
-git clone https://github.com/shashwatraajsingh/Axiom.git
-cd Axiom
-cargo install --locked --path .
+npm install -g axiom-dev
 ```
 
-In the Git repository where you want to work, make sure there is an initial commit and `axiom` is on your `PATH`. Then set up the project and install the skills.
+**Cargo** builds Axiom from GitHub and requires Rust 1.89 or newer.
+
+```sh
+cargo install --locked --git https://github.com/shashwatraajsingh/Axiom.git
+```
+
+Run either install command from any directory, then check that `axiom` is on your `PATH` with `axiom --version`.
+
+### Set up a project
+
+From the root of a Git repository with an initial commit, run:
 
 ```sh
 axiom init

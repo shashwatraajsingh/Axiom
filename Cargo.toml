@@ -1,9 +1,15 @@
 [package]
-name = "axiom"
+name = "axiom-dev"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.89"
 description = "Local engineering workflow and verification for coding agents"
+repository = "https://github.com/shashwatraajsingh/Axiom"
+readme = "README.md"
+
+[[bin]]
+name = "axiom"
+path = "src/main.rs"
 
 [dependencies]
 anyhow = "1"
