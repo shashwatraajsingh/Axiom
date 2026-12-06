@@ -1,0 +1,26 @@
+{
+  "name": "axiom-dev",
+  "version": "0.1.0",
+  "description": "A local engineering workflow CLI for Codex and Claude Code",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shashwatraajsingh/Axiom.git",
+    "directory": "packaging/npm"
+  },
+  "bin": {
+    "axiom": "launcher.cjs"
+  },
+  "files": [
+    "launcher.cjs",
+    "bin/"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "os": ["darwin", "linux"],
+  "cpu": ["arm64", "x64"],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

@@ -1,0 +1,125 @@
+name: Package Axiom for npm
+
+on:
+  pull_request:
+    paths:
+      - 'packaging/npm/**'
+      - '.github/workflows/npm-release.yml'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish this version to npm after package checks pass
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            target: aarch64-apple-darwin
+            platform: darwin-arm64
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+            platform: darwin-x64
+          - runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            platform: linux-x64
+          - runner: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+            platform: linux-arm64
+    runs-on: ${{ matrix.runner }}
+    env:
+      TARGET: ${{ matrix.target }}
+      PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup target add "$TARGET"
+      - run: cargo test --locked --target "$TARGET"
+      - run: cargo build --release --locked --target "$TARGET"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check the release executable
+        run: |
+          target="$RUNNER_TEMP/npm-smoke/bin/$PLATFORM"
+          mkdir -p "$target"
+          install -m 755 "target/$TARGET/release/axiom" "$target/axiom"
+          cp packaging/npm/launcher.cjs "$RUNNER_TEMP/npm-smoke/"
+          version=$(awk -F '"' '/^version = / {print $2; exit}' Cargo.toml)
+          test "$(node "$RUNNER_TEMP/npm-smoke/launcher.cjs" --version)" = "axiom $version"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: ${{ runner.temp }}/npm-smoke/bin/${{ matrix.platform }}/axiom
+          if-no-files-found: error
+
+  package:
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          path: packaging/npm/bin
+      - name: Pack and smoke-test the actual npm tarball
+        working-directory: packaging/npm
+        run: |
+          version=$(awk -F '"' '/^version = / {print $2; exit}' ../../Cargo.toml)
+          test "$(node -p 'require("./package.json").version')" = "$version"
+          for platform in darwin-arm64 darwin-x64 linux-arm64 linux-x64; do
+            chmod +x "bin/$platform/axiom"
+          done
+          tarball=$(npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP")
+          tarball="$RUNNER_TEMP/$tarball"
+          npm install --offline --ignore-scripts --global --prefix "$RUNNER_TEMP/smoke" "$tarball"
+          axiom="$RUNNER_TEMP/smoke/bin/axiom"
+          test "$("$axiom" --version)" = "axiom $version"
+          project="$RUNNER_TEMP/smoke-project"
+          mkdir "$project"
+          cd "$project"
+          git init -q
+          "$axiom" init
+          "$axiom" install both
+          test -s .agents/skills/axiom/SKILL.md
+          test -s .claude/skills/axiom/SKILL.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/axiom-dev-*.tgz
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+      - name: Publish the verified package
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          test "$RELEASE_TAG" = "v$version"
+          npm publish "./axiom-dev-$version.tgz" --access public

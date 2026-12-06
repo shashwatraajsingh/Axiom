@@ -21,7 +21,7 @@ use std::{
 };
 
 #[derive(Parser)]
-#[command(version, about)]
+#[command(name = "axiom", version, about)]
 struct Cli {
     #[command(subcommand)]
     command: Action,
